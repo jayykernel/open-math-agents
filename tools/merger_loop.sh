@@ -666,7 +666,10 @@ review_retry_route() (
   OMA_PUBLISHER_MIRROR=0
   source "$ROOT/base/tools/merger_spacing.sh" && source "$ROOT/base/tools/rest_merge.sh" || return 1
   publisher_owns_main() { merger_publisher_use; }
-  if api_land_first; then echo group; elif rest_merge_first; then echo single; fi
+  # A five-minute REST pause stops the writer, but does not make a noted review worth retrying.
+  if api_land_first; then echo group
+  elif rest_merge_configured && git_push_refused_recently; then echo single
+  fi
 )
 
 # A worker that failed on its own account counts towards its row's retry back-off (tools/merger_turn.py recover):

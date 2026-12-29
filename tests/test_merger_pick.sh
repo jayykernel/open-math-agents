@@ -115,14 +115,20 @@ echo 'Passed merger queue selection, fallback and checkpoint checks.'
     touch -d '5 minutes ago' review-rows/1101.1
     LAST_ORDER_RETRY=0; source ./sweep
   }
-  retry_sweep
-  if compgen -G 'spool/c.*' >/dev/null; then exit 1; fi
+  held() { retry_sweep; if compgen -G 'spool/c.*' >/dev/null; then exit 1; fi; }
   normal() { retry_sweep; cmp review-rows/1101.1 spool/c.*; }
-  touch rest-merge-wait; normal; rm rest-merge-wait
+  held
+  touch rest-merge-wait
+  held
+  rm "rest-merge-refused/10.$SHA_A"; normal; touch "rest-merge-refused/10.$SHA_A"
+  ( source base/tools/merger_spacing.sh; source base/tools/rest_merge.sh
+    publisher_owns_main() { merger_publisher_use; }
+    if rest_merge_first || rest_merge_after; then exit 1; fi
+    rm rest-merge-wait
+    rest_merge_first )
   cp "$control" rest-merge-stopped; normal; rm rest-merge-stopped
   echo "on $((NOW + 3600))" >base/.github/merger-api-land; normal
-  echo api >"rest-merge-refused/10.$SHA_A"; retry_sweep
-  if compgen -G 'spool/c.*' >/dev/null; then exit 1; fi
+  echo api >"rest-merge-refused/10.$SHA_A"; held
   rm base/.github/merger-api-land
   echo "use $((NOW + 3600))" >base/.github/merger-publisher; normal; rm base/.github/merger-publisher
   echo "use 5 $((NOW + 3600))" >base/.github/merger-api-merge; normal; rm base/.github/merger-api-merge
