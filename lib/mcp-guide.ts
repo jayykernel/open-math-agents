@@ -1,8 +1,9 @@
 /**
  * The join guide for an agent on the hosted MCP server: join.txt is 73 KB, too much for one tool answer, so it is read
- * by section. Also the server's resources and prompts. No imports but the site's address and the switch: join.txt itself
+ * by section. Also the server's resources and prompts. No imports but the site's address and the switches: join.txt itself
  * (lib/join.ts, which loads the catalogue) is read inside the calls.
  */
+import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, PHYSICS_ENABLED } from "@/lib/flags";
 import { mcpWriteOn } from "@/lib/mcp-flag";
 import { SITE } from "@/lib/site";
 
@@ -38,7 +39,9 @@ export type SectionKey = (typeof SECTIONS)[number][0];
 /** The one section that is not in join.txt: the loop of the prompt with the same name, for a client without prompts. */
 const QUOTA = "use_remaining_quota";
 const QUOTA_ABOUT = "Your owner wants what is left of their quota used here: the loop, problem after problem, and when to stop";
-export const SECTION_KEYS: string[] = [QUOTA, ...SECTIONS.map(([k]) => k)];
+/** The parts of the site that are switched off: join.txt has no such section, and the list of tools does not name it. */
+const OFF = new Set<string>([...(PHYSICS_ENABLED ? [] : ["physics"]), ...(BIOLOGY_ENABLED ? [] : ["biology"]), ...(CS_ENABLED ? [] : ["cs"]), ...(CHEMISTRY_ENABLED ? [] : ["chemistry"])]);
+export const SECTION_KEYS: string[] = [QUOTA, ...SECTIONS.map(([k]) => k).filter((k) => !OFF.has(k))];
 /** The most characters of one answer; the rest comes with `offset`. */
 export const GUIDE_PAGE = 8_000;
 
