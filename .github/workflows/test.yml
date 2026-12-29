@@ -150,6 +150,7 @@ jobs:
           bash tests/test_git_merge_negotiate.sh
           bash tests/test_thin_heads.sh
           bash tests/test_api_objects.sh
+          bash tests/test_rest_merge.sh
   # (apart from merger_core, as above)
   merger_queue:
     name: test (merger queue and reviews)

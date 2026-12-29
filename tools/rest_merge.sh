@@ -8,6 +8,10 @@
 # It acts only after a group push that GitHub refused (429) or left unanswered with main read again and unmoved, and for
 # 15 minutes after one instead of the push. The group is the one built and checked for that push, on the live main.
 # Only new files: a replacement of a proof, a physics problem's file (.pin) and a handed-off review keep the Git push.
+# 29 Dec, 04:33-06:56Z: series of 9 to 27 requests merged 3.2 on average. The others could land by Git only: replacements,
+# kept up to 13 minutes in their slot without being asked for, and pull requests that GitHub refuses here every time, back in
+# a slot 2 minutes after each refusal. Both now give their place back at once, noted (rest-merge-git-only, rest-merge-refused),
+# and tools/merger_turn.py queues them again after half an hour, or as soon as pushes are tried again.
 # Each merged request gets its result at once, so its own worker credits it as after a push.
 # Switch: .github/merger-rest-push, one line "on <expiry> [merges a minute]" (a 10-digit Unix time; 1 to 8, 1 if not
 # given), read from the merger's own checkout before every merge. Absent, past or anything else: off, as today.
@@ -45,7 +49,7 @@ rest_merge_log() {
 # 0: a series was made and every request of the group is answered or keeps its turn. 1: nothing was asked of GitHub.
 rest_merge_group() {
   local R S X P H F M rest word="" merged=0 back=0 age born now t=$SECONDS left
-  local -a keep=() noted=()
+  local -a keep=() noted=() only=()
   local -A gone=()
   (( ! ${handoff_request:-0} && ! ${#alt_prs[@]} )) && [[ -n ${verified_main:-} && $verified_main == "$MAIN" ]] || return 1
   # (this worker is stopped at 1200 s)
@@ -56,13 +60,21 @@ rest_merge_group() {
   while IFS=$'\t' read -r R S X; do
     [[ $S == OK && $R =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
     IFS=$'\t' read -r P H F M rest 2>/dev/null < "$Q/req/$R" || continue
-    [[ $M == new && ${confirmed[$R]:-} == "$H" ]] || continue
+    [[ ${confirmed[$R]:-} == "$H" ]] || continue
+    if [[ $M == replace ]]; then only+=("$R"$'\t'"$P.$H"); continue; fi
+    [[ $M == new ]] || continue
     [[ -z $(find "$GITHUB_WORKSPACE/rest-merge-refused/$P.$H" -mmin -30 2>/dev/null) ]] || { noted+=("$R"); continue; }
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$X" "$P" "$H" "$F" "$R" "$Q/req/$R" >> gm_rest_rows
   done < gm_results
   [[ -s gm_rest_rows ]] || (( ${#noted[@]} )) || return 1
   # A pull request that GitHub refused in the last half hour gives its place back: only a Git push can land it.
   for R in "${noted[@]}"; do finish_group DEFER "$R"; gone[$R]=1; back=$(( back + 1 )); done
+  if (( ${#only[@]} )) && mkdir -p "$GITHUB_WORKSPACE/rest-merge-git-only"; then
+    for X in "${only[@]}"; do
+      R=${X%%$'\t'*}; : > "$GITHUB_WORKSPACE/rest-merge-git-only/${X#*$'\t'}" || continue
+      finish_group DEFER "$R"; gone[$R]=1; back=$(( back + 1 ))
+    done
+  fi
   if [[ ! -s gm_rest_rows ]]; then word=refused; else
   while IFS=$'\t' read -r S R X; do
     case $S in
@@ -79,6 +91,7 @@ rest_merge_group() {
   case ${word:-none} in
     done|time|moved|refused) ;;
     stop) printf '%s\n' "$REST_MERGE_LINE" > "$GITHUB_WORKSPACE/rest-merge-stopped" ;;
+    wait) (( merged )) || : > "$GITHUB_WORKSPACE/rest-merge-wait" ;;   # (GitHub merges: no pause, the next series is one more try)
     *) : > "$GITHUB_WORKSPACE/rest-merge-wait"
        if [[ -z $word ]]; then   # (ended by force: a merge may be on its way. Every request of the series is read again)
          while IFS=$'\t' read -r _ _ _ _ R _; do

@@ -29,6 +29,9 @@ def fault(word):
     except OSError: return False
     if word not in lines: return False
     lines.remove(word); open(T + "/fault", "w").write("\n".join(lines)); return True
+def stays(word):   # (a line that is not used up)
+    try: return word in open(T + "/fault").read().split("\n")
+    except OSError: return False
 def stamp(p):
     t = datetime.datetime.fromisoformat(p["date"].replace("Z", "+00:00"))
     return f"{p['name']} <{p['email']}> {int(t.timestamp())} +0000"
@@ -55,14 +58,18 @@ class H(http.server.BaseHTTPRequestHandler):
             if fault("unread"): return self.say(502, {})
             return self.say(200, {"ref": "refs/heads/main", "object": {"type": "commit", "sha": main}})
         if self.command == "GET" and path.startswith("compare/"):
-            a, b = path[8:].split("...")
+            a, b = path[8:].split("?")[0].split("...")
             c = git("rev-list", "--reverse", f"{a}..{b}").split()
-            return self.say(200, {"status": "ahead", "behind_by": 0, "base_commit": {"sha": a}, "total_commits": len(c), "commits": [{"sha": x} for x in c]})
+            return self.say(200, {"status": "ahead", "behind_by": 0, "base_commit": {"sha": a}, "total_commits": len(c), "commits": [{"sha": x} for x in c],
+                "merge_base_commit": {"sha": a}, "files": changed(a, b)})
         if self.command == "GET" and path.startswith("pulls/"):
             n = path[6:]
+            for word in ("other", "proofs/p12.R1.H1.lean", "proofs/p12.lean", "proofs/tw.R2.H1.lean", ".github/land-audit-stop", "-proofs/two.lean"):
+                if fault(f"before{n} {word}"): move(at=None if word == "other" else word)
             head, done = git("rev-parse", f"refs/pull/{n}/head"), merged.get(n)
             return self.say(200, {"number": int(n), "state": "closed" if done else "open", "draft": False, "base": {"ref": "main"},
-                                  "head": {"sha": head}, "changed_files": 2 if fault("two" + n) else 1, "merged": bool(done), "merge_commit_sha": done})
+                                  "head": {"sha": head}, "changed_files": 2 if fault("two" + n) else 1, "merged": bool(done), "merge_commit_sha": done,
+                                  "mergeable": False if stays("conflict" + n) else None})
         if self.command == "GET" and path.startswith("commits/"):
             if fault("unproven"): return self.say(502, {})
             c = path[8:]
@@ -77,6 +84,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if token != "job": return self.say(500, {})
             if fault("limit"): return self.say(403, {"message": "You have exceeded a secondary rate limit."})
             if fault("denied" + n): return self.say(403, {"message": "Resource not accessible by integration"})
+            if stays("conflict" + n) or fault("notyet" + n): return self.say(405, {"message": "Pull Request is not mergeable"})
+            if fault("modified" + n): return self.say(409, {"message": "Head branch was modified. Review and try the merge again."})
+            if fault("lost" + n): return self.say(502, {})
             if fault("base"): return self.say(405, {"message": "Base branch was modified. Review and try the merge again."})
             if fault("same" + n): move(n); main = git("rev-parse", "refs/heads/main")
             if fault("race"): move(); main = git("rev-parse", "refs/heads/main")
@@ -97,7 +107,10 @@ class H(http.server.BaseHTTPRequestHandler):
         self.say(404, {})
     do_GET = do_POST = do_PUT = do
 merged = {}
-def move(same=None):
+def changed(a, b):
+    rows = [r.split("\t") for r in git("diff-tree", "-r", "--raw", "--no-abbrev", a, b).split("\n") if r]
+    return [{"filename": r[1], "status": {"A": "added", "M": "modified", "D": "removed"}[r[0].split()[4]], "sha": r[0].split()[3]} for r in rows]
+def move(same=None, at=None):
     """Another writer's landing on main."""
     env = {"GIT_INDEX_FILE": T + "/move.index"}
     n = str(len(git("rev-list", "main").split()))
@@ -105,7 +118,8 @@ def move(same=None):
     blob = git("hash-object", "-w", "--stdin", data=n.encode())
     path = f"proofs/other{n}.lean"
     if same: blob, path = git("rev-parse", f"refs/pull/{same}/head:proofs/p{same}.lean"), f"proofs/p{same}.lean"
-    git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
+    if at and at[0] == "-": git("update-index", "--index-info", data=f"0 {'0' * 40}\t{at[1:]}\n".encode(), env=env)
+    else: git("update-index", "--add", "--cacheinfo", f"100644,{blob},{at or path}", env=env)
     c = git("commit-tree", git("write-tree", env=env), "-p", "main", "-m", "[site] 1 files (claim c1)")
     git("update-ref", "refs/heads/main", c)
 s = http.server.HTTPServer(("127.0.0.1", 0), H)
@@ -165,11 +179,12 @@ for f in merger_spacing.sh verify_writer_head.py group_commits.py prooflen.py pr
   [[ ! -e $here/tools/$f ]] || cp "$here/tools/$f" tools/; done
 echo '{"pairs": []}' > data/twins.json; echo 180 > .github/merger-push-gap; echo on > .github/merger-api-refs
 echo "use 56 4102444800" > .github/merger-group-build   # (groups of four: tools/group_commits.py, as on the merger)
+printf 'theorem t15 : True := by\n  have h : True := trivial\n  have k : True := h\n  exact k\n' > proofs/p15.lean   # (what pr15 replaces)
 echo base > proofs/base.lean; echo x > reductions/x.lean
 git add -A; git commit -qm base; old=$(git rev-parse HEAD)
 echo two > proofs/two.lean; git add -A; git commit -qm two; START=$(git rev-parse HEAD)
 git push -q "$O" main
-for n in 11 12 13 14; do
+for n in 11 12 13 14 15; do
   git checkout -q -b "pr$n" "$old"; echo "theorem t$n : True := trivial" > "proofs/p$n.lean"
   git add -A; git commit -qm "p$n"; git push -q "$O" "HEAD:refs/pull/$n/head"
 done
@@ -180,7 +195,7 @@ sed "s#/tmp/oma-#$T/oma-#g" "$here/tools/git_merge.sh" > "$T/own/tools/git_merge
 
 setup() {  # $1 the push's answer, $2 the switch's line, then faults
   git --git-dir="$O" update-ref refs/heads/main "$START"; GH_TOKEN=x "$T/bin/gh" api reset > /dev/null
-  for n in 11 12 13 14; do git --git-dir="$O" update-ref "refs/pull/$n/head" "$(git -C seed rev-parse "pr$n")"; done
+  for n in 11 12 13 14 15; do git --git-dir="$O" update-ref "refs/pull/$n/head" "$(git -C seed rev-parse "pr$n")"; done
   rm -rf "$T/ws" "$T"/gm.*.log "$T"/oma-* "$T"/out.*; mkdir -p "$T/ws"
   git clone -q "$O" "$T/ws/base"
   [[ -z $2 ]] || printf '%s\n' "$2" > "$T/ws/base/.github/merger-rest-push"
@@ -194,12 +209,13 @@ run() {  # the pull requests, a worker each, together; results in rc.<n> and out
   for n in "$@"; do
     mkdir -p "$T/ws/work_$n"; [[ -e $T/ws/work_$n/base ]] || git clone -q "$O" "$T/ws/work_$n/base"
     # (no wait between two merges, but where the pace is what is tested)
+    [[ -z ${TWINS:-} ]] || cp "$T/seed/data/twins.json" "$T/ws/work_$n/base/data/"
     [[ -n ${PACE:-} ]] || sed -i 's#^    space = 60 / .*#    space = 0#' "$T/ws/work_$n/base/tools/rest_merge.py"
     ( cd "$T/ws/work_$n" && exec 5>&- && rc=0 && env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL PATH="$T/bin:$PATH" GITHUB_WORKSPACE="$T/ws" OMA_WRITER_SPACING=1 MERGER_EARLY_MIN_GROUP=1 \
         MERGER_THROTTLE_PAUSE=0 MERGER_THROTTLE_RETRIES=1 OMA_REST_MERGE_PAUSE=0 OMA_WRITER_CLOCK="$T/clock" OMA_VERDICT_T0="$(date +%s)" \
         OMA_CATALOGUE_PIN="$([[ ${PIN:-} != "$n" ]] || echo "content/physics/problems/x.json=$(printf 'a%.0s' {1..40})")" \
         GH_TOKEN=app GH_TOKEN_BASE=job GH_BIN="$T/bin/gh" OMA_CREDIT_INTENT="$T/ws/intent.$n" OMA_LOCAL_NEGOTIATE=0 \
-        REPO=o/r PR="$n" HEAD_SHA="$(git -C "$T/seed" rev-parse "pr$n")" FPATH="proofs/p$n.lean" MODE=new TITLE="Proof é $n" \
+        REPO=o/r PR="$n" HEAD_SHA="$(git -C "$T/seed" rev-parse "pr$n")" FPATH="proofs/p$n.lean" MODE="$([[ $n == 15 ]] && echo replace || echo new)" TITLE="Proof é $n" \
         timeout "${LIMIT:-100}" bash "$T/own/tools/git_merge.sh" > "$T/out.$n" 2> "$T/gm.$n.log" || rc=$?; echo "$rc" > "$T/rc.$n" ) & pids+=($!)
   done
   for _ in {1..100}; do [[ $(find "$T/oma-merge-spool/req" -type f \( -name '[0-9]*' -o -name '.[0-9]*.pin' \) 2>/dev/null | wc -l) == "$#" ]] && break; sleep 0.1; done
@@ -299,4 +315,59 @@ echo "ok 8c never beside the switch merger-api-merge"
 what="the pace"; setup 429 "on $far 8"; PACE=1 run 11 12 13; landed 11 12 13
 (( $(cat ws/rest-merge-last) - began >= 14 )) || fail "$what: three merges in $(( $(cat ws/rest-merge-last) - began )) s"
 echo "ok 9 no more merges a minute than the switch says"
+
+# --- .github/merger-rest-goes-on: another writer's landing does not end the series
+goes() { setup 429 "on $far 8" "${@:2}"; printf -- "$1" > ws/base/.github/merger-rest-goes-on; }
+series() { [[ $(grep -m1 -o 'end=[a-z]* merged=[0-9]*' ws/merger_out.txt) == "$1" ]] || fail "$what: the first series said $(grep -m1 'end=' ws/merger_out.txt)"; }
+what="landings before and under the merges"; goes 'on 0\n' "before11 other" "before13 other" race; run 11 12 13 14; landed 11 12 13 14; quiet
+series "end=done merged=4"; [[ $(puts) == 4 && $(git --git-dir="$O" log --format=%s main | grep -c '^\[site\]') == 3 ]] || fail "$what"
+echo "ok 10 with merger-rest-goes-on a series goes on over other writers' landings"
+for line in '' 'off\n' 'on 61\n' 'on 5 x\n' 'on\noff\n'; do
+  what="goes-on '$line'"; goes "$line" "before12 other"; run 11 12 13; landed 11 12 13; series "end=moved merged=1"
+done
+for path in .github/land-audit-stop -proofs/two.lean; do
+  what="a landing of $path"; goes 'on 0\n' "before12 $path"; run 11 12 13; landed 11 12 13; series "end=moved merged=1"
+done
+echo "ok 11 without it, and over a removed file or a file outside the proofs, the series ends"
+what="a step of the same problem"; goes 'on 0\n' "before11 proofs/p12.R1.H1.lean"; run 11 12 13; landed 11 12 13; series "end=done merged=2"
+what="the twin's step"; sed -i 's/\[\]/[["tw", "p12"]]/' "$T/seed/data/twins.json"
+goes 'on 0\n' "before11 proofs/tw.R2.H1.lean"; TWINS=1 run 11 12 13; landed 11 12 13; series "end=done merged=2"
+what="the same file from another writer"; goes 'on 0\n' "before11 proofs/p12.lean"; run 11 12 13; landed 11 13
+series "end=done merged=2"; [[ $(cat rc.12) != 0 && ! -s out.12 ]] && ! grep -q '^PUT pulls/12' calls || fail "$what: asked for #12"
+echo "ok 12 a pull request of a problem that the landing touched is built and checked again first"
+what="the lanes' time"; goes 'on 4\n'; OMA_REST_MERGE_LANES=0 run 11 12; landed 11 12
+(( $(cat ws/rest-merge-last) - began >= 8 )) || fail "$what: main was not left alone"
+echo "ok 13 main is left to the lanes for the seconds given"
+
+# --- a slot is for a pull request that REST can merge, and one bad answer does not end the work
+ended() { grep -m1 -o 'end=[a-z]* merged=[0-9]* back=[0-9]* kept=[0-9]*' ws/merger_out.txt; }
+note15=rest-merge-git-only/15.$(git -C seed rev-parse pr15)
+what="a replacement in the group"; setup 429 "on $far 8"; LIMIT=60 run 11 12 15; landed 11 12
+[[ $(ended) == "end=done merged=2 back=1 kept=0" && $(cat rc.15) == 3 && -e ws/$note15 ]] || fail "$what: $(ended), rc $(cat rc.15)"
+! grep -q 'pulls/15' calls && [[ $(git --git-dir="$O" rev-parse main:proofs/p15.lean) == "$(git -C seed rev-parse main:proofs/p15.lean)" ]] || fail "$what: merged by REST"
+what="a replacement alone"; setup 429 "on $far 8"; LIMIT=20 run 15; nothing; [[ -s pushes && ! -e ws/$note15 && $(puts) == 0 ]] || fail "$what: its push was not tried"
+echo "ok 14 a replacement gives its place back at once, noted for the queue; alone, it still asks for a push"
+
+for word in notyet modified; do
+  what="refused once ($word)"; setup 429 "on $far 8" "${word}12"; run 11 12 13; landed 11 12 13
+  [[ $(puts) == 4 && $(ended) == "end=done merged=3 back=0 kept=0" && ! -e ws/rest-merge-refused ]] || fail "$what: $(puts) merges asked, $(ended)"
+done
+what="a real conflict"; setup 429 "on $far 8" conflict12; run 11 12 13; landed 11 13
+[[ $(puts) == 3 && $(cat rc.12) == 3 && -e ws/rest-merge-refused/12.$(git -C seed rev-parse pr12) ]] || fail "$what: $(puts) merges asked"
+grep -q 'answers=200:2,405:1$' gm.*.log || fail "$what: GitHub's answers are not counted"
+echo "ok 15 a pull request refused while GitHub works it out is asked once more, one with a conflict is not"
+
+what="main unread before one merge"; setup 429 "on $far 8"; printf 'unread\n%.0s' {1..5} > fault; run 11 12 13; landed 11 12 13
+[[ $(ended) == "end=done merged=2 back=0 kept=1" && $(puts) == 3 && ! -e ws/rest-merge-wait ]] || fail "$what: $(ended)"
+what="main never read"; setup 429 "on $far 8"; printf 'unread\n%.0s' {1..99} > fault; LIMIT=60 run 11 12 13 14; nothing
+[[ $(puts) == 0 && $(ended) == "end=wait merged=0 "* && -e ws/rest-merge-wait ]] || fail "$what: $(ended)"
+echo "ok 16 an unread main leaves one request its turn, three in a row end the series; nothing is sent on it"
+
+what="one merge not proven"; setup 429 "on $far 8" unproven unproven unproven unproven unproven; run 11 12 13; landed 12 13
+[[ $(cat rc.11) == 3 && ! -s out.11 && $(ended) == "end=moved merged=0 back=1 kept=2" && ! -e ws/rest-merge-wait ]] || fail "$what: $(ended)"
+what="three lost answers after a merge"; setup 429 "on $far 8" lost12 lost13 lost14; run 11 12 13 14; landed 11
+[[ $(ended) == "end=wait merged=1 back=3 kept=0" && ! -e ws/rest-merge-wait ]] || fail "$what: $(ended)"
+what="three lost answers and no merge"; setup 429 "on $far 8" lost11 lost12 lost13; LIMIT=20 run 11 12 13 14
+[[ $(ended) == "end=wait merged=0 back=3 kept=1" && -e ws/rest-merge-wait ]] || fail "$what: $(ended)"
+echo "ok 17 the five minutes' pause is for a series that merged nothing"
 echo "test_rest_merge: ok"
