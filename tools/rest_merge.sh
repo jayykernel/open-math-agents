@@ -11,7 +11,7 @@
 # 29 Dec, 04:33-06:56Z: series of 9 to 27 requests merged 3.2 on average. The others could land by Git only: replacements,
 # kept up to 13 minutes in their slot without being asked for, and pull requests that GitHub refuses here every time, back in
 # a slot 2 minutes after each refusal. Both now give their place back at once, noted (rest-merge-git-only, rest-merge-refused),
-# and tools/merger_turn.py queues them again after half an hour, or as soon as pushes are tried again.
+# and the retry sweep can defer a saved turn for up to half an hour while its fallback route stays active.
 # Each merged request gets its result at once, so its own worker credits it as after a push.
 # Switch: .github/merger-rest-push, one line "on <expiry> [merges a minute]" (a 10-digit Unix time; 1 to 8, 1 if not
 # given), read from the merger's own checkout before every merge. Absent, past or anything else: off, as today.
@@ -99,7 +99,7 @@ api_land_group() {
         else
           printf '%s\t%s\n' "$P.$H" "$API_LAND_LINE" > "$before"
           if [[ -n $found ]]; then
-            mkdir -p "$GITHUB_WORKSPACE/rest-merge-refused" && : > "$GITHUB_WORKSPACE/rest-merge-refused/$P.$H" || :
+            mkdir -p "$GITHUB_WORKSPACE/rest-merge-refused" && echo api > "$GITHUB_WORKSPACE/rest-merge-refused/$P.$H" || :
             finish_group DEFER "$found"
           fi
           (( api_again || TRY >= 10 )) || { api_again=1; rc=4; }
