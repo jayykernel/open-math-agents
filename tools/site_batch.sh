@@ -3875,7 +3875,7 @@ commit_refs_again() {  # $1 git's output: 0 the group is to be pushed again as i
 }
 # .github/lanes-api-land on main, one line: "on <expiry, epoch seconds> <site-<n> ...>", or "all" for the lanes. After a Git
 # push of main that timed out or met a server error (never one GitHub declined), the lane's next landings within
-# API_LAND_FOR go to main through GitHub's REST Git calls (tools/lane_api_land.py): the SAME commit, on the same main,
+# API_LAND_FOR go to main through GitHub's REST Git calls (.github/lane_api_land.py): the SAME commit, on the same main,
 # never forced. Only the sending changes: each goes through the whole loop first (the claim renewed, main read, the plan,
 # the merger's turn, the recheck, the stops, the reservation), as any push. Absent, expired, another lane, anything else
 # or not readable here: off, as before (never a fetch; an edit since the job started reads as off until the next job).
@@ -3884,7 +3884,7 @@ commit_refs_again() {  # $1 git's output: 0 the group is to be pushed again as i
 # API_LAND_HOUR: this lane's calls an hour that create something, about 3 a landing. The merger shares GitHub's limit of
 # some 500 an hour. A limit, or an answer that is not ours, stops the route on this runner until the switch's line changes;
 # three landings not made by it, and it is not tried again in this claim.
-API_LAND_FOR=1800; API_LAND_HOUR=24; API_LINE=""; API_UNTIL=0; API_BAD=0; API_F=${BATCH_PUSH_STAMP:-$BC.last-push}.api
+API_LAND_FOR=1800; API_LAND_HOUR=10; API_LINE=""; API_UNTIL=0; API_BAD=0; API_F=${BATCH_PUSH_STAMP:-$BC.last-push}.api
 api_land_on() {  # $1 main: 0 when this lane may land through the API now (API_LINE, API_UNTIL)
   local line oid f="$ROOT/.github/lanes-api-land"
   API_LINE=""; API_UNTIL=0
@@ -3914,7 +3914,7 @@ api_land_send() {  # $1 seconds: C on main through the API; API_SAID, and out an
   local dir; dir=$("${G[@]}" rev-parse --absolute-git-dir) || dir=""
   API_SAID=$(REPO=$REPO GH_TOKEN_BASE=$GH_TOKEN GH_BIN=$(type -P gh) OMA_CONTENT_CALLS="$API_F-calls" OMA_CONTENT_HOUR=$API_LAND_HOUR \
     OMA_API_OBJECT_FLOOR=50 OMA_API_OBJECT_WAIT="" timeout -k 5 $(( $1 + 5 )) \
-    python3 -I "$ROOT/tools/lane_api_land.py" "$dir" "$LIVE" "$C" "$1" "$API_UNTIL" 2> "$BC/api-land.err") || :
+    python3 -I "$ROOT/.github/lane_api_land.py" "$dir" "$LIVE" "$C" "$1" "$API_UNTIL" 2> "$BC/api-land.err") || :
   [[ $API_SAID =~ ^(landed|moved|lost|unsent|hour|refused|limit|stop)$ ]] || API_SAID=lost   # (cut: main may have been updated)
   log "$(tail -n 1 "$BC/api-land.err" 2>/dev/null | tr -cd 'a-z0-9 :=,-' | cut -c1-120)"
   case $API_SAID in
@@ -4868,7 +4868,8 @@ if (( has_accepted )); then
     # Require the remote tip to equal the landing commit's sole parent.
     [[ $(GIT_NO_LAZY_FETCH=1 "${G[@]}" rev-parse "$C^") == "$LIVE" ]] || die "unexpected landing parent"
     via=git
-    if api_land_due "$LIVE"; then via=api; log "landing ${#LANDED[@]} files through GitHub's API (.github/lanes-api-land)"; api_land_send "$w"
+    # (under 25 s the calls would be made and main not asked: it needs 10 s at the end. Git, as before)
+    if (( w >= 25 )) && api_land_due "$LIVE"; then via=api; log "landing ${#LANDED[@]} files through GitHub's API (.github/lanes-api-land)"; api_land_send "$w"
     else out=$(timeout -k 5 "$w" "${G[@]}" "${auth[@]}" push -q origin --force-with-lease="refs/heads/main:$LIVE" "$C:refs/heads/main" 2>&1); rc=$?; fi
     if (( rc == 0 )) || { w=$(lu_cap 15); (( w >= 1 )) && [[ $(git_read timeout "$w" "${G[@]}" ls-remote --refs --heads origin refs/heads/main 2>/dev/null | cut -f1) == "$C" ]]; }; then
       MERGED=$C; any_landed=1; github_up=1; OWN_PUSH[$C]=1

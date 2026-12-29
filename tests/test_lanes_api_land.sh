@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# .github/lanes-api-land (tools/site_batch.sh api_land_*, tools/lane_api_land.py): after a push of main that timed out or met
+# .github/lanes-api-land (tools/site_batch.sh api_land_*, .github/lane_api_land.py): after a push of main that timed out or met
 # a server error, the lane's same commit lands through GitHub's REST Git calls. Against a local origin, a stub checker, a
 # mock site (tests/mock_site.py) and a stub gh that answers the Git calls on that origin. No network. Each case has a new
 # directory and a mock site of its own; nothing is deleted, the directories stay under TMPDIR.
@@ -146,7 +146,7 @@ start() {  # <the switch's line, - for no file> <how pushes go> [<faults>]: a ne
   [[ $1 == - ]] || printf '%b' "$1" | tee "$fx/seed/.github/lanes-api-land" > "$fx/repo/.github/lanes-api-land"
   g -C "$fx/seed" add -A; GIT_COMMITTER_DATE="2026-11-01T00:00:00Z" g -C "$fx/seed" commit -qm main; publish
   g clone -q --filter=blob:none --no-checkout "file://$fx/origin.git" "$fx/ws" 2>/dev/null; g -C "$fx/ws" checkout -q main
-  cp "$here"/tools/{site_batch.sh,batch_lib.sh,lane_api_land.py,api_land.py,rest_merge.py,api_objects.py} "$fx/repo/tools/"
+  cp "$here"/tools/{site_batch.sh,batch_lib.sh,api_land.py,rest_merge.py,api_objects.py} "$fx/repo/tools/"; cp "$here/.github/lane_api_land.py" "$fx/repo/.github/"
   claim <<'C'
 1 statements/n1.lean alice n1-é-statement
 2/s1 proofs/n1.lean alice proof-of-n1
@@ -210,7 +210,7 @@ echo "ok 5 a limit, another id or a refusal stops the route until its line chang
 
 # the tool alone: only a lane's landing on that main
 start - real; W="$fx/tool"; g clone -q "$fx/origin.git" "$W"; m=$(g -C "$W" rev-parse HEAD); : > "$fx/calls"
-tool() { : > "$fx/calls"; GH_TOKEN_BASE=lane-token GH_BIN="$top/bin/gh" OMA_CONTENT_HOUR=24 OMA_API_OBJECT_FLOOR=50 python3 -I "$here/tools/lane_api_land.py" "$W/.git" "$m" "$1" 60 "${2:-$far}" 2> "$fx/tool.err"; }
+tool() { : > "$fx/calls"; GH_TOKEN_BASE=lane-token GH_BIN="$top/bin/gh" OMA_CONTENT_HOUR=24 OMA_API_OBJECT_FLOOR=50 python3 -I "$here/.github/lane_api_land.py" "$W/.git" "$m" "$1" 60 "${2:-$far}" 2> "$fx/tool.err"; }
 put() { g -C "$W" update-index --add --cacheinfo "$1,$(g -C "$W" hash-object -w --stdin),$2"; }   # <mode> <path> < bytes
 made() { g -C "$W" commit-tree "$(g -C "$W" write-tree)" -p "$m" -m "${1:-[site] 1 files (claim c1)}"; g -C "$W" read-tree "$m"; }
 no() { [[ $(tool "$1" "${2:-}") == unsent && $(sent PATCH) == 0 && $(o rev-parse main) == "$m" ]] || fail "$what: sent"; }

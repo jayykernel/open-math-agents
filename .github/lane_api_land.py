@@ -25,7 +25,8 @@ import re
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# (kept out of tools/: a new file there makes every review slot copy main again, tools/merger_workers.sh review_tools_rev)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 from api_land import End, Land, person  # noqa: E402
 from api_objects import BAD, OID, ZERO, NoAnswer, git, number, oid_of  # noqa: E402
 from rest_merge import PATH, PAUSE, content_left  # noqa: E402
