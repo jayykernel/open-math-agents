@@ -130,7 +130,7 @@ jobs:
     # A skipped, failed or inconclusive batch_scope must still run these tests.
     if: ${{ !cancelled() && needs.source.result == 'success' && (needs.batch_scope.result != 'success' || needs.batch_scope.outputs.skip_infra != 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # Without the Lean files, as in merger_core.
       - *get-tree

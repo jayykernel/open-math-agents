@@ -211,13 +211,13 @@ rest_first() {  # (live_api: this leader's live ids came from the API alone, Git
 # thin_ask with REST after the first refusal. $1 seconds in all, $2 what reads the same through REST, then thin_ask's
 # own arguments.
 rest_ask() {
-  local seconds=$1 end=$(( SECONDS + $1 )) rest=$2 tries=6 rc=0; shift 2
+  local seconds=$1 end=$(( SECONDS + $1 )) rest=$2 tries=${rest_tries:-6} rc=0; shift 2   # (rest_tries: build_ahead_pass)
   rest_on || { thin_ask "$seconds" "$@"; return; }
   if ! rest_first; then
     THIN_TRIES=1 thin_ask "$(( seconds / 2 ))" "$@" || rc=$?
     (( rc )) || return 0
     (( rc == 2 )) || : > "$GITHUB_WORKSPACE/git-refused-at" || :
-    tries=5
+    tries=${rest_tries:-5}
   fi
   "$rest" "$(( end - SECONDS ))" && return 0
   THIN_TRIES=$tries thin_ask "$(( end - SECONDS > 1 ? end - SECONDS : 1 ))" "$@"
@@ -444,7 +444,7 @@ build_ahead_on() {
   { read -r mode expiry extra < "$GITHUB_WORKSPACE/base/.github/merger-build-ahead"; } 2>/dev/null || [[ -n $mode ]] || return 1
   [[ $mode == use && -z $extra && $expiry =~ ^[1-9][0-9]{9}$ ]] && (( $(date +%s) < expiry ))
 }
-ahead_chain=0 ahead_next=0   # (ahead_chain: early_names, early_main and early_tip of git_merge.sh are this chain's)
+ahead_chain=0 ahead_next=0 ahead_failed=0   # (ahead_chain: early_names, early_main and early_tip of git_merge.sh are this chain's)
 early_drop() { early_names=() early_main="" early_tip="" ahead_chain=0; }
 # Of the chain built ahead, only what is still the start of REQS on the main $1 stays.
 early_keep() {
@@ -471,9 +471,10 @@ build_ahead() {
   read_group snapshot
   (( ${#REQS[@]} && ! handoff_request )) && group_builder_enabled 4 || return 0
   gm_tick gmbuildahead
-  build_ahead_pass "$(( due - 3 < limit ? due - 3 : limit ))" || :
+  # GitHub refuses a read, or a head cannot be read: the second time in a row and after that, 30 s, then 60 s until the next.
+  if build_ahead_pass "$(( due - 3 < limit ? due - 3 : limit ))"; then ahead_failed=0; else ahead_failed=$(( ahead_failed + 1 )); fi
   gm_count gmbuildaheadn "${#early_names[@]}"
-  ahead_next=$(( $(date +%s) + 10 ))
+  ahead_next=$(( $(date +%s) + (ahead_failed < 2 ? 10 : ahead_failed < 3 ? 30 : 60) ))
 }
 # rest_ask, but with little time before the turn Git alone is asked, once: a read cut that short is no refusal to be noted.
 ahead_ask() {
@@ -481,7 +482,7 @@ ahead_ask() {
 }
 build_ahead_pass() {  # $1 seconds; REQS: the requests that wait
   local end=$(( SECONDS + $1 )) left n=0 blob R P H F M PID B64 SRC MAIN TIP
-  local verified_main="" transfer_note="" rest_left=60 rest_unread=0 live_api=0
+  local verified_main="" transfer_note="" rest_left=60 rest_unread=0 live_api=0 rest_tries=1   # (one Git try a read: the turn has its own)
   local -a rows=()
   local -A pull=()
   if api_refs_on; then
