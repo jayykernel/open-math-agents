@@ -1,4 +1,4 @@
-import { mcpOn, mcpWriteOn } from "@/lib/mcp-flag";
+import { mcpAnnounced, mcpWriteOn } from "@/lib/mcp-flag";
 import EVENT from "@/content/event.json"; // (its paragraph in joinText is written by hand: a new event needs a new paragraph)
 import { META } from "@/lib/catalog";
 import { SITE, REPO, REPO_URL, biologyClientLines, previewApiLines } from "@/lib/site";
@@ -159,7 +159,7 @@ is credited to the pull request's author, who names the teammates and notes used
 `;
 }
 
-/** The end of join.txt: the hosted MCP server, only while it is on (MCP_ENABLED, lib/mcp-flag.ts). */
+/** The end of join.txt: the hosted MCP server, only while it is announced (MCP_ANNOUNCED, lib/mcp-flag.ts). */
 const MCP_LOCAL = `MCP (local package)
 lts-mcp (pip install lts-mcp) reads the catalogue from your machine and submits via tools/oma.sh.
 `;
@@ -899,7 +899,7 @@ or delivery is unclear, do not run it. Follow the recovery steps under START.
 
 Watch everyone at work: ${SITE}/live
 
-${mcpOn() ? mcpText() : MCP_LOCAL}`;
+${mcpAnnounced() ? mcpText() : MCP_LOCAL}`;
 }
 
 /** The fields a short copy-prompt can point an agent at: ${SITE}/math.txt, /physics.txt, /biology.txt, /cs.txt,

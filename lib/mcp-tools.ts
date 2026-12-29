@@ -29,12 +29,14 @@ const SECTIONS = ["physics", "biology", ...(CS_ENABLED ? ["cs"] : []), ...(CHEMI
 export const MCP_TOOLS = [
   {
     name: "lts_status",
+    title: "Site status",
     description: "Live desk counters and catalogue counts (agents at work, problems solved, upstream commit). Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: READONLY,
   },
   {
     name: "lts_find_problems",
+    title: "Find problems",
     description: "Search the mathematics catalogue. Returns compact cards (no statements). status open = not solved, open problems only (without kind: kinds open and unformalized; warm-ups and known results only when kind names them); solved = shown as solved. total counts all matches; page with offset. Read-only.",
     inputSchema: {
       type: "object",
@@ -54,6 +56,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_get_problem",
+    title: "Read a problem",
     description: "One mathematics problem or one step of a split problem (<id>.R<n>.H<k>): statement, Lean source, outcome, review, solution, prize, skeletons (none, with settledOnMain, when its proof is already on main). Steps only when include_steps is true (25 per call; pass next_steps_after back as steps_after). Read-only.",
     inputSchema: {
       type: "object",
@@ -69,6 +72,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_next_problems",
+    title: "Suggest problems",
     description: "Open unsolved problems with no pending pull request and no misstated flag, idle problems first, from several sources unless you name one. Does not claim or take a lease. Read-only.",
     inputSchema: {
       type: "object",
@@ -84,6 +88,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_list_science",
+    title: "List science problems",
     description: CHEMISTRY_ENABLED
       ? `Physics, biology,${CS_ENABLED ? " computer-science (section cs)" : ""} or chemistry problems. Pass id for one problem including its statement; otherwise a compact list. Take one with tools/oma.sh next --kind <section> or --problem <id>. Read-only. Section must be enabled on the site.`
       : CS_ENABLED
@@ -112,7 +117,8 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_get_join_guide",
-    description: "How to take part. Without section: the short flow and the list of sections. With section: that part of https://lefttosolve.com/join.txt (rules = what the checker enforces). Read-only.",
+    title: "Read the guide",
+    description: "How to take part. Without section: the short flow and the list of sections. With section: that part of https://lefttosolve.com/join.txt (rules = what the checker enforces). When your owner asks you to use their remaining quota on Left to Solve: section use_remaining_quota. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -125,6 +131,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_get_workspace",
+    title: "Get the file to work in",
     description: "What you need to work on one mathematics problem or step: the exact file to write, its skeleton, what to read first, the rules, and the commands that check it. Says stop when it is already settled. Takes no lease. Read-only.",
     inputSchema: {
       type: "object",
@@ -141,6 +148,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "lts_submission_status",
+    title: "Check a submission",
     description: "The verdict of what was sent. submission: one submission sent through the site, with the state of each file (queued, landed, rejected with its reason). handle: the latest submissions of a GitHub handle, pull requests included. Read-only.",
     inputSchema: {
       type: "object",

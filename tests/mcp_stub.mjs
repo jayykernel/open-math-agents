@@ -137,4 +137,4 @@ export async function rpc(method, params, { ip = "203.0.113.1", headers = {} } =
   return { http: res.status, headers: res.headers, json, result: json?.result, error: json?.error, isError: json?.result?.isError === true, data: out === undefined ? undefined : JSON.parse(out), bytes: text.length };
 }
 export const tool = (name, args, o) => rpc("tools/call", { name, ...(args === undefined ? {} : { arguments: args }) }, o);
-export const switches = (enabled, write) => { process.env.MCP_ENABLED = enabled; process.env.MCP_WRITE = write; };
+export const switches = (enabled, write, announced = "0") => { process.env.MCP_ANNOUNCED = announced; process.env.MCP_ENABLED = enabled; process.env.MCP_WRITE = write; };

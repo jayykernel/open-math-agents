@@ -34,20 +34,24 @@ test("off (the default): 404 and a short JSON body for every method", async () =
   }
 });
 
-test("the texts send people to the hosted MCP only while it is on", async () => {
+test("the texts send people to the hosted MCP only while it is announced", async () => {
   const { joinText } = await import("../lib/join.ts");
   const HOSTED = /lefttosolve\.com\/(api\/)?mcp\b/;
   switches("0", "0");
   assert.doesNotMatch(joinText(), HOSTED);
   assert.match(joinText(), /lts-mcp/);
-  switches("1", "0");
+  switches("1", "1");   // (a closed test: on, and named nowhere)
+  assert.doesNotMatch(joinText(), HOSTED);
+  switches("0", "0", "1");
+  assert.doesNotMatch(joinText(), HOSTED);
+  switches("1", "0", "1");
   assert.match(joinText(), HOSTED);
   assert.match(joinText(), /read-only MCP endpoint/);
-  switches("1", "1");
+  switches("1", "1", "1");
   assert.match(joinText(), HOSTED);
   assert.doesNotMatch(joinText(), /read-only MCP endpoint/);
   // the files served as they are follow the value this repository deploys
-  const on = /MCP_ENABLED: bindings\.text\("1"\)/.test(root("cloudflare.config.ts"));
+  const on = /MCP_ANNOUNCED: bindings\.text\("1"\)/.test(root("cloudflare.config.ts"));
   assert.match(root("cloudflare.config.ts"), /MCP_ENABLED: bindings\.text\("[01]"\)/);
   for (const f of ["public/llms.txt", "AGENTS.md", "CONTRIBUTING_AGENTS.md"]) (on ? assert.match : assert.doesNotMatch)(root(f), HOSTED, f);
 });
