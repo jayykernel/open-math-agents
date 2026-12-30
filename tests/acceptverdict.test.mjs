@@ -30,7 +30,7 @@ const stubs = {
     };
     export const logEvent = async (...args) => {globalThis.fixture.events.push(args); return {ok:true};};
     export const registerReduction = async () => {throw Error('unexpected reduction');};
-    export const getStepsStrict = async () => [];`,
+    export const getStepsStrict = async () => [], creditEventsStrict = async () => [];`,
   "@/lib/team": "export const creditCandidates = async () => []; export const verdict3 = async () => {throw Error('unexpected team credit');};",
   "@/lib/stepinfo": "export const reductionFile = async () => null;",
   "@/lib/deskoffline": "export const dbDown = () => false;",

@@ -1,6 +1,7 @@
 import { reductionHypotheses } from "@/lib/auditstatic";
 import { timingSafeEqual } from "node:crypto";
-import { verdict2, registerReduction, deskOnline, getStepsStrict, logEvent } from "@/lib/db";
+import { verdict2, registerReduction, deskOnline, getStepsStrict, logEvent, creditEventsStrict } from "@/lib/db";
+import { secondProof, secondProofMode, type Decision } from "@/lib/filedfirst";
 import { getProblem } from "@/lib/catalog";
 import { json, guarded } from "@/lib/desk";
 import { mergeTime, pointsAtMerge } from "@/lib/points";
@@ -212,6 +213,31 @@ async function post(req: Request) {
     if (!step) return missingStep(id, "unknown_step");
     points = step.points;
   } else return json({ error: "unknown_problem", id }, 409);
+
+  // A second proof is paid only if it was filed first (lib/filedfirst.ts; OMA_SECOND_PROOF: "1", "log" or off). Nothing
+  // already recorded changes: a credit that has its row is acknowledged as it is.
+  const mode = points > 0 ? secondProofMode() : "off";
+  if (mode !== "off") {
+    const got = new Map<number, Promise<string | null>>();
+    const receivedAt = (seq: number) => {
+      if (!got.has(seq)) got.set(seq, (async () => (await submitStore()?.receiptTime(seq)) ?? null)());
+      return got.get(seq)!;
+    };
+    let rule: Decision = { is: "pay", earlier: null };
+    try {
+      rule = await secondProof({ url: pr.url, openedAt: pr.openedAt, mergedAt }, (kind) => creditEventsStrict(id, kind, mode === "log"), receivedAt);
+      if (rule.earlier) console.log(JSON.stringify({ event: "second_proof", mode, id, link: pr.url, points, rule: rule.is, earlier: rule.earlier }));
+    } catch (e) {
+      if (mode === "on") throw e;   // (503: the credit stays owed and is sent again)
+      console.log(JSON.stringify({ event: "second_proof", mode, id, link: pr.url, points, rule: "unread" }));
+    }
+    if (mode === "on") {
+      if (rule.is === "recorded") return json({ ok: true, already_credited: true });
+      // it replaced a proof on main: the shortest-proof record, as for "modified". After a closure: a proof worth 0
+      if (rule.is === "direct") return json(await logEvent("shorter", id, handle, pr.url));
+      if (rule.is === "closure") points = 0;
+    }
+  }
 
   // Teammates whose DONE lemmas the merged proof uses get a share of it, out of the author's (lib/snippet.ts usedNotes;
   // every rule is checked again by oma_verdict3). Only once the task board is switched on (022): before that, and if

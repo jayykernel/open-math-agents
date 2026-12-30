@@ -18,7 +18,7 @@ const stubs = {
     const write=async(fn,args)=>{ if (!stageCredit(fn,args)) throw Error('unstaged write'); return {ok:true}; };
     export const verdict2=a=>write('verdict2',a), registerReduction=a=>write('register_reduction',a);
     export const logEvent=(kind,problem,handle,detail)=>write('log',{kind,problem,handle,detail});
-    export const getStepsStrict=async()=>globalThis.fixture.steps;
+    export const getStepsStrict=async()=>globalThis.fixture.steps, creditEventsStrict=async()=>[];
     export const commitCredits=async writes=>globalThis.fixture.commit(writes);`,
   '@/lib/team': `import {stageCredit} from '@/lib/creditbatch';
     export const creditCandidates=async()=>[];

@@ -11,7 +11,7 @@ const STUBS = {
   "@/lib/acceptenv": "export const acceptCreditAtAcceptance = () => !globalThis.__pointsFinal; export const acceptHoldsEnv = () => ({ credit: false, kill: false, db: globalThis.__pointsDb });",
   "@/lib/desk": "export const guarded = f => f; export const json = (b, s) => Response.json(b, {status: s});",
   "@/lib/db": `export const deskOnline = true, verdict2 = a => globalThis.__award(a);
-    export const getStepsStrict = async () => [], registerReduction = () => { throw Error('unexpected reduction'); };
+    export const getStepsStrict = async () => [], creditEventsStrict = async () => [], registerReduction = () => { throw Error('unexpected reduction'); };
     export const logEvent = (...args) => globalThis.__pointsEvent(...args);`,
   "@/lib/catalog": "export const getProblem = id => ({ id, kind: 'open', difficulty: 5 });",
   "@/lib/ghoidc": `export const verifyWorkflowToken = async () => ({ repository: 'fixture/repo',

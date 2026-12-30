@@ -256,6 +256,9 @@ export default defineConfig({
       // lanes send their verdicts in bulk. "0" turns it off; the lanes then send them one by one. Declared here because the
       // hourly deploy (--force) replaces variables set in the dashboard.
       OMA_CREDIT_BATCH: bindings.text("1"),
+      // A second proof of a problem is paid only if it was filed first (lib/filedfirst.ts). "log": one line per second proof says
+      // what the rule would do, and every credit is recorded as before. "1": the rule is applied. "0": nothing is read.
+      OMA_SECOND_PROOF: bindings.text("log"),
       // SHADOW of credit at the checking server's accept (lib/acceptshadow.ts, the queue's 'accept' action): "1" records in
       // sub_accept what crediting hz1's accepts would decide, and changes nothing else; "0" (default): the action answers
       // 404. OMA_HZ1_RECEIPT_KEYS: hz1's receipt public keys, JSON key_id -> base64 raw Ed25519 key (a production key's id

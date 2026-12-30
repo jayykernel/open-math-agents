@@ -19,7 +19,7 @@ const STUBS = {
     export const verdict2 = args => globalThis.__creditFixture.creditSink(args);
     export const logEvent = async () => ({ok:true});
     export const registerReduction = async () => {throw Error('unexpected reduction');};
-    export const getStepsStrict = async () => [];
+    export const getStepsStrict = async () => [], creditEventsStrict = async () => [];
     export const deskCall = async () => null, deskAside = async () => null, getLeaderboard2 = async () => [],
       getLeaderboardRead = async () => ({ok:true, value:[]}), getProfileRead = async () => ({ok:true, value:null}),
       getSolvedWhole = async () => [], getLeaderboardKeptRead = async () => ({ok:true, value:[]}), getSolvedWholeKept = async () => [], solvedAsOf = () => null;`,

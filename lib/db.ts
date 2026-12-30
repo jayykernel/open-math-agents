@@ -955,6 +955,18 @@ export const getStepsStrict = async (parent: string) => {
   return rpc<Step[]>("steps", { parent }, 4000, "read", "main");
 };
 
+/** One problem's 'accepted' or 'rejected' events, never from a cache; throws when the desk cannot answer (lib/filedfirst.ts).
+ * aside: only for a log line. It asks nothing while the desk is paused or probed, and its failures never count towards a pause. */
+export const creditEventsStrict = async (problem: string, kind: "accepted" | "rejected", aside = false) => {
+  if (!deskOnline) throw new DeskUnavailable();
+  const args = { problem, kind, limit: 200 }, scope = deskScopeOf({ problem });
+  if (!aside) return rpc<Event[]>("events", args, 4000, "read", scope);
+  const b = BREAKERS[scope];
+  await coloBreaker(b);
+  if (b.streak > 0 || Date.now() < Math.max(b.reads, b.writes)) throw new DeskUnavailable(undefined, scope);
+  return rpcOnce<Event[]>("events", args, 2000, scope);
+};
+
 export const logEvent = (kind: string, problem: string, handle: string, detail: string) =>
   api<{ ok?: boolean; error?: string }>("log", { kind, problem, handle, detail });
 

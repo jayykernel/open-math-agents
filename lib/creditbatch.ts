@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-// Keep tools/credit_batch.py in sync. Conservative budget: 21/item + 14 shared = 644 calls;
+// Keep tools/credit_batch.py in sync. Conservative budget: 31/item + 14 shared = 944 calls, since 30 Dec with the earlier
+// credits of the problem (lib/filedfirst.ts: two desk reads at up to four calls each, two receipt reads);
 // includes Cache API/D1 initialization headroom. See CHANGES.md for the count.
 export const MAX_CREDIT_BATCH_ITEMS = 30;
 

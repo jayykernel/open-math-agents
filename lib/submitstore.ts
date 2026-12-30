@@ -893,6 +893,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
       .first<{ seq: number; entry_hash: string; received_at: string }>();
     return r ? { seq: Number(r.seq), hash: r.entry_hash, receivedAt: r.received_at } : { seq: 0, hash: ZERO };
   }
+  /** When the site received this receipt (null: no such receipt). */
+  async receiptTime(seq: number): Promise<string | null> {
+    await this.init();
+    return (await this.db.prepare("SELECT received_at FROM sub_receipts WHERE seq = ?").bind(seq).first<{ received_at: string }>())?.received_at ?? null;
+  }
   async receiptHash(seq: number) {
     await this.init();
     const r = await this.db.prepare("SELECT entry_hash FROM sub_receipts WHERE seq = ?").bind(seq).first<{ entry_hash: string }>();
