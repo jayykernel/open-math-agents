@@ -304,5 +304,23 @@ jq -c 'map(.due = 0)' "$S/rows.json" > "$fx/rows" && cp "$fx/rows" "$S/rows.json
 OMA_CREDIT_BATCH=1 HOLD_HOURS=1 SITE_CREDIT_NEW_STATEMENT_HOURS=24 sweep || fail "8, after: $(tail -3 "$fx/err")"
 [[ $(states | awk '{ printf "%s %s ", $1, $2 }') == "4 ok 5 ok 7 ok " ]] || fail "8: after the site's update: $(states | tr '\n' ',')"
 
+# --- 9. More new landings than one call takes (they have no due time, so they come first): a reduction whose 48 hours ended
+# half a day ago is not asked for with the switch off, and is credited by the same sweep with it on; a file still in its 48
+# hours is held to the same time either way. And the line on main is one the sweep understands
+new_main; put README x; put statements/a.lean x; put reductions/a.R1.lean x; ci $(( NOW - 60 * h )); put reductions/a.R1.H1.R1.lean x; ci $(( NOW - 30 * h )); c=$(g rev-parse HEAD)
+put statements/n.lean x; ci $(( NOW - 20 * h )); put reductions/n.R1.lean x; ci $(( NOW - 10 * h )); n=$(g rev-parse HEAD)
+overdue() {   # 1 to 199: new landings; 200: one in its 48 hours; 201: due 12 hours ago
+  { for (( i = 1; i < 200; i++ )); do echo "$i proofs/a$i.lean $c"; done; echo "200 reductions/n.R1.lean $n"; echo "201 reductions/a.R1.H1.R1.lean $c"; } | rows
+  jq -c --argjson d $(( NOW - 12 * h )) 'map(if .seq == 201 then .credit = "held" | .due = $d else . end)' "$S/rows.json" > "$fx/rows" && cp "$fx/rows" "$S/rows.json"
+}
+for v in off "on $(( $(date +%s) + 900 ))"; do
+  switch "$v"; overdue; clear_site; OMA_CREDIT_BATCH=1 sweep || fail "9 ($v): $(tail -3 "$fx/err")"
+  [[ $v == off ]] && want9="" || want9=ok
+  [[ $(states | awk '$1 == 201 { print $2 }') == "$want9" ]] || fail "9 ($v): the overdue reduction: '$(states | grep '^201')', wanted '$want9'"
+  [[ $(states | grep '^200 ') == "200 held $(date -u -d "@$(( NOW + 28 * h ))" +%Y-%m-%dT%H:%M:%SZ)" ]] || fail "9 ($v): the file in its 48 hours: $(states | grep '^200 ')"
+  [[ $(jq -r '.[]' "$S/batches.log" | sort | uniq -d | wc -l) == 0 ]] || fail "9 ($v): a credit sent twice"
+done
+[[ $(< "$here/.github/site-credit-sweep") =~ ^(off|on([[:blank:]]+[1-9][0-9]{9})?)$ ]] || fail "9: .github/site-credit-sweep is not off, on or on <epoch>"
+
 if (( FAILS )); then echo "test_site_credit_sweep: $FAILS failed" >&2; exit 1; fi
 echo "test_site_credit_sweep: all passed"
