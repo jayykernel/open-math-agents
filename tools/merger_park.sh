@@ -99,8 +99,9 @@ park_wait() {
     [[ -e $Q/req/$RID || -f $Q/res/$RID ]] || fail "parked request is gone without a result: reviewed again" 3
     if (( SECONDS >= next )); then
       next=$(( SECONDS + ${PARK_POLL:-10} ))
-      if ! flock -n 7; then idle=$SECONDS
-      elif ! flock -n 8; then idle=$SECONDS; flock -u 7
+      # (one second: another parked review's own look here is no leader, and must not start this wait again)
+      if ! flock -w 1 7; then idle=$SECONDS
+      elif ! flock -w 1 8; then idle=$SECONDS; flock -u 7
       else
         if (( SECONDS - idle >= ${PARK_IDLE:-120} )) && [[ ! -f $Q/res/$RID ]]; then
           rm -f "$Q/req/$RID"; flock -u 8; flock -u 7

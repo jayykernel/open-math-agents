@@ -665,7 +665,7 @@ publisher_requested() {
 note_review_failure() {  # $1 row key, $2 worker log
   local rows=${ORDER_ROWS:-$ROOT/review-rows} f n=0 at
   [[ -e $rows/$1 ]] || return 0
-  if grep -qE ' orderstop=|waiting for an older checked writer|durable group publication not confirmed|writer cooldown|publisher offer deferred|publisher owns main' "$2" 2>/dev/null; then
+  if grep -qE ' orderstop=|waiting for an older checked writer|durable group publication not confirmed|writer cooldown|parked request|publisher offer deferred|publisher owns main' "$2" 2>/dev/null; then
     return 0
   fi
   # a REST file list decided nothing (verdict_one.sh): the row waits MERGER_REST_WAIT, batch rows too (merger_turn.py)
