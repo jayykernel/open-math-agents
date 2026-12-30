@@ -123,7 +123,8 @@ new replay when the box or its checker changes.
   landing cannot read whether the tag is there, the box's accepts in that push go back to the queue. If
   GitHub refuses that too, the run's error says that the other lanes may still use the box: add the stop by hand.
 - Several lanes also share `SITE_AX_BATCH_MAX` (1 to 1400, anything else counts as 60): with 60 and three lanes, each
-  claim has at most 20 files, with 600 at most 200, the most one claim can have.
+  claim asks for 20 files, with 600 for 200, the most one claim may ask for. A claim can hold more than it asked for: the
+  first submission always comes whole. Files past the server's room wait and go in parts.
 - If a lane that `SITE_AX_LANE` names does not run (past `SITE_LANE_COUNT`, a typing error, or no run of it going or
   queued), or if GitHub does not list the runs, the loop's run has a red job, `ax_lane`. It asks for about 8 minutes
   first. Nothing depends on that job: the loop and the other lanes go on. The job is red at once while the site lane

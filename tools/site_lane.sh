@@ -194,7 +194,7 @@ ax_lane() {
   # the lanes together, so three had at most 66 each, and a larger number gave them 20)
   n=$(num "${SITE_AX_BATCH_MAX:-}" 60); (( n >= 1 && n <= 1400 )) || n=60
   # (several lanes: they share the server's queue and its time, so each claim has its part of those files, 200 at most, the
-  # site's own limit for a claim; tools/site_batch.sh never claims more than the server has room for)
+  # site's own limit for a claim. It caps what is asked for: the site gives the first submission whole, even past it)
   n=$(( n / $(tr , '\n' <<< "$on" | sort -u | wc -l) )); (( n >= 1 )) || n=1; (( n <= 200 )) || n=200
   (( $(num "${SITE_BATCH_MAX:-}" 100) > n )) || n=${SITE_BATCH_MAX:-}
   ax_new=([LEANFAST_URL]=$u [LEANFAST_KEY_ID]=$k [LEANFAST_SECRET]=$s [SITE_REMOTE_CHECK_ONLY]=1 [SITE_REMOTE_WAVES]=1
