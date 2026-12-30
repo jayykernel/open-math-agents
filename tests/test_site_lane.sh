@@ -264,6 +264,9 @@ for c in "site-4,site-5|30" "site-5,site-4|30" "site-0,site-1,site-2,site-3,site
 done
 ax SITE_AX_LANE=site-4,site-5 SITE_AX_BATCH_MAX=1; [[ $(cat "$fx/remote" 2>/dev/null) == *"|1|1800|0|" ]] || fail "SITE_AX_BATCH_MAX=1 for two lanes: $(cat "$fx/remote" 2>/dev/null)"
 ax SITE_AX_LANE=site-4,site-5 SITE_AX_BATCH_MAX=120 SITE_BATCH_MAX=20; [[ $(cat "$fx/remote" 2>/dev/null) == *"|20|1800|0|" ]] || fail "two lanes, a smaller claim: $(cat "$fx/remote" 2>/dev/null)"
+ax SITE_AX_LANE=site-4,site-5,site-6 SITE_AX_BATCH_MAX=360 SITE_BATCH_MAX=200; [[ $(cat "$fx/remote" 2>/dev/null) == *"|120|1800|0|" ]] || fail "three lanes, 360 files: $(cat "$fx/remote" 2>/dev/null)"
+ax SITE_AX_LANE=site-4,site-5,site-6 SITE_AX_BATCH_MAX=900 SITE_BATCH_MAX=200; [[ $(cat "$fx/remote" 2>/dev/null) == *"|200|1800|0|" ]] || fail "three lanes, never more than 200 files a claim: $(cat "$fx/remote" 2>/dev/null)"
+ax SITE_AX_LANE=site-4,site-5,site-6 SITE_AX_BATCH_MAX=1401 SITE_BATCH_MAX=200; [[ $(cat "$fx/remote" 2>/dev/null) == *"|20|1800|0|" ]] || fail "three lanes, a number out of bounds counts as 60: $(cat "$fx/remote" 2>/dev/null)"
 for v in "site-5,site-55" "site-5,,site-4" "site-5,"; do   # (this lane named in a list that is not one: the usual server, said)
   ax SITE_AX_LANE="$v"
   [[ $(cat "$fx/remote" 2>/dev/null) == "$usual" ]] && grep -q "is not a list of site lanes" "$fx/err" || fail "SITE_AX_LANE='$v': $(cat "$fx/remote" 2>/dev/null) $(grep SITE_AX "$fx/err")"

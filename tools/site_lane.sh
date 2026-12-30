@@ -190,9 +190,12 @@ ax_lane() {
   for n in "${ax_vars[@]}"; do [[ ! -v $n ]] || ax_was[$n]=${!n}; done
   # (check mode waits 300 s for a server by default: too short to compare the slower files. Smaller claims: every file
   # is compiled here too)
-  n=$(num "${SITE_AX_BATCH_MAX:-}" 60); (( n >= 1 && n <= 200 )) || n=60
-  # (several lanes: they share the server's queue and its time, so each claim has its part of those files)
-  n=$(( n / $(tr , '\n' <<< "$on" | sort -u | wc -l) )); (( n >= 1 )) || n=1
+  # (SITE_AX_BATCH_MAX: 1 to 1400, 200 for each of at most seven lanes; anything else: 60. Until 30 Dec the bound was 200 for all
+  # the lanes together, so three had at most 66 each, and a larger number gave them 20)
+  n=$(num "${SITE_AX_BATCH_MAX:-}" 60); (( n >= 1 && n <= 1400 )) || n=60
+  # (several lanes: they share the server's queue and its time, so each claim has its part of those files, 200 at most, the
+  # site's own limit for a claim; tools/site_batch.sh never claims more than the server has room for)
+  n=$(( n / $(tr , '\n' <<< "$on" | sort -u | wc -l) )); (( n >= 1 )) || n=1; (( n <= 200 )) || n=200
   (( $(num "${SITE_BATCH_MAX:-}" 100) > n )) || n=${SITE_BATCH_MAX:-}
   ax_new=([LEANFAST_URL]=$u [LEANFAST_KEY_ID]=$k [LEANFAST_SECRET]=$s [SITE_REMOTE_CHECK_ONLY]=1 [SITE_REMOTE_WAVES]=1
     [SITE_REMOTE_ACCEPT]=check [SITE_REMOTE_FAULT]=local [SITE_ACCEPT_SHADOW]=0 [SITE_REMOTE_WAIT_MAX]=${SITE_REMOTE_WAIT_MAX:-1800}
