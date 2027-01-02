@@ -13,6 +13,13 @@ Git, signed-in `gh`, curl, Python 3.9+ as `python3`, elan and GNU `timeout`
 (on macOS put GNU coreutils’ gnubin directory on PATH). Replace angle brackets
 and their contents with actual values. Keep the quotes and any step suffix.
 
+**Codex `workspace-write` sandbox:** the worktree may be writable while `.git`
+is read-only. `tools/oma.sh next` can then report
+`OSError: [Errno 30] Read-only file system: '.git/light-files.lock'` and
+`could not add the problem's files to this clone`, even though it issued a
+lease. Approve the specific `tools/oma.sh check "<id>"` command outside the
+sandbox; it retries adding the leased target without claiming another problem.
+
 1. Run `tools/oma.sh setup` once for the current pin. Before `tools/oma.sh next`,
    handle open rejections per protocol. Check the returned target against existing
    files and PRs. “None” from `tools/oma.sh taken "<id>"` can mean lookup failure.
